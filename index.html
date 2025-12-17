@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2048游戏 | Netlify部署版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Arial", sans-serif;
+        }
+        body {
+            background-color: #faf8ef;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 50px;
+        }
+        .game-container {
+            width: 460px;
+            height: 460px;
+            padding: 10px;
+            background-color: #bbada0;
+            border-radius: 10px;
+            position: relative;
+        }
+        .grid {
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 10px;
+        }
+        .cell {
+            background-color: #cdc1b4;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            font-weight: bold;
+            color: #776e65;
+        }
+        .score-panel {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            width: 460px;
+        }
+        .score-box {
+            background-color: #bbada0;
+            padding: 15px 20px;
+            border-radius: 6px;
+            color: white;
+            text-align: center;
+        }
+        .score-box p {
+            font-size: 14px;
+            color: #eee4da;
+        }
+        .score-box span {
+            font-size: 28px;
+            font-weight: bold;
+        }
+        .restart-btn {
+            background-color: #8f7a66;
+            color: white;
+            border: none;
+            padding: 15px 20px;
+            border-radius: 6px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .restart-btn:hover {
+            background-color: #7d6955;
+        }
+        .game-tips {
+            margin-top: 20px;
+            color: #776e65;
+            font-size: 16px;
+        }
+        /* 数字方块颜色 */
+        .cell-2 { background-color: #eee4da; color: #776e65; }
+        .cell-4 { background-color: #ede0c8; color: #776e65; }
+        .cell-8 { background-color: #f2b179; color: white; }
+        .cell-16 { background-color: #f59563; color: white; }
+        .cell-32 { background-color: #f67c5f; color: white; }
+        .cell-64 { background-color: #f65e3b; color: white; }
+        .cell-128 { background-color: #edcf72; color: white; font-size: 30px; }
+        .cell-256 { background-color: #edcc61; color: white; font-size: 30px; }
+        .cell-512 { background-color: #edc850; color: white; font-size: 30px; }
+        .cell-1024 { background-color: #edc53f; color: white; font-size: 24px; }
+        .cell-2048 { background-color: #edc22e; color: white; font-size: 24px; }
+        .cell-4096 { background-color: #3c3a32; color: white; font-size: 24px; }
+        .cell-8192 { background-color: #000; color: white; font-size: 24px; }
+
+        /* 响应式适配手机 */
+        @media (max-width: 500px) {
+            .game-container, .score-panel {
+                width: 340px;
+            }
+            .game-container {
+                height: 340px;
+            }
+            .cell {
+                font-size: 28px;
+            }
+            .cell-128, .cell-256, .cell-512 {
+                font-size: 24px;
+            }
+            .cell-1024, .cell-2048, .cell-4096, .cell-8192 {
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="score-panel">
+        <div class="score-box">
+            <p>得分</p>
+            <span id="score">0</span>
+        </div>
+        <button class="restart-btn" onclick="restartGame()">重新开始</button>
+    </div>
+
+    <div class="game-container">
+        <div class="grid" id="grid"></div>
+    </div>
+
+    <p class="game-tips">操作说明：方向键↑↓←→移动方块，相同数字合并，目标合成2048！</p>
+
+    <script>
+        let grid = []; // 4x4网格数据
+        let score = 0;
+        const gridElement = document.getElementById('grid');
+        const scoreElement = document.getElementById('score');
+
+        // 初始化游戏
+        function initGame() {
+            // 清空网格
+            grid = Array(4).fill().map(() => Array(4).fill(0));
+            score = 0;
+            scoreElement.textContent = score;
+            // 生成两个初始数字
+            generateRandomNumber();
+            generateRandomNumber();
+            // 渲染网格
+            renderGrid();
+        }
+
+        // 生成随机数字（2或4，4的概率10%）
+        function generateRandomNumber() {
+            // 找空位置
+            const emptyCells = [];
+            for (let i = 0; i < 4; i++) {
+                for (let j = 0; j < 4; j++) {
+                    if (grid[i][j] === 0) {
+                        emptyCells.push({ x: i, y: j });
+                    }
+                }
+            }
+            if (emptyCells.length === 0) return; // 无空位置，游戏结束
+
+            const { x, y } = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+            grid[x][y] = Math.random() > 0.1 ? 2 : 4;
+        }
+
+        // 渲染网格到页面
+        function renderGrid() {
+            gridElement.innerHTML = '';
+            for (let i = 0; i < 4; i++) {
+                for (let j = 0; j < 4; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = `cell ${grid[i][j] !== 0 ? `cell-${grid[i][j]}` : ''}`;
+                    cell.textContent = grid[i][j] !== 0 ? grid[i][j] : '';
+                    gridElement.appendChild(cell);
+                }
+            }
+        }
+
+        // 移动逻辑：向左移动（核心，其他方向基于此转换）
+        function moveLeft() {
+            let hasChanged = false;
+            for (let i = 0; i < 4; i++) {
+                let row = grid[i].filter(num => num !== 0); // 移除空值
+                // 合并相同数字
+                for (let j = 0; j < row.length - 1; j++) {
+                    if (row[j] === row[j + 1]) {
+                        row[j] *= 2;
+                        score += row[j];
+                        row.splice(j + 1, 1);
+                        hasChanged = true;
+                    }
+                }
+                // 补0到4位
+                while (row.length < 4) {
+                    row.push(0);
+                }
+                // 判断是否有变化
+                if (JSON.stringify(grid[i]) !== JSON.stringify(row)) {
+                    hasChanged = true;
+                    grid[i] = row;
+                }
+            }
+            // 有变化则生成新数字
+            if (hasChanged) {
+                generateRandomNumber();
+                scoreElement.textContent = score;
+                checkGameOver();
+            }
+            return hasChanged;
+        }
+
+        // 向右移动
+        function moveRight() {
+            // 反转每行，调用左移，再反转回来
+            for (let i = 0; i < 4; i++) {
+                grid[i] = grid[i].reverse();
+            }
+            const hasChanged = moveLeft();
+            for (let i = 0; i < 4; i++) {
+                grid[i] = grid[i].reverse();
+            }
+            return hasChanged;
+        }
+
+        // 向上移动
+        function moveUp() {
+            // 转置矩阵，调用左移，再转置回来
+            transposeGrid();
+            const hasChanged = moveLeft();
+            transposeGrid();
+            return hasChanged;
+        }
+
+        // 向下移动
+        function moveDown() {
+            // 转置矩阵，调用右移，再转置回来
+            transposeGrid();
+            const hasChanged = moveRight();
+            transposeGrid();
+            return hasChanged;
+        }
+
+        // 矩阵转置（行变列）
+        function transposeGrid() {
+            const newGrid = Array(4).fill().map(() => Array(4).fill(0));
+            for (let i = 0; i < 4; i++) {
+                for (let j = 0; j < 4; j++) {
+                    newGrid[i][j] = grid[j][i];
+                }
+            }
+            grid = newGrid;
+        }
+
+        // 检查游戏是否结束
+        function checkGameOver() {
+            // 检查是否有空位
+            for (let i = 0; i < 4; i++) {
+                for (let j = 0; j < 4; j++) {
+                    if (grid[i][j] === 0) return;
+                }
+            }
+            // 检查是否有相邻相同数字
+            for (let i = 0; i < 4; i++) {
+                for (let j = 0; j < 4; j++) {
+                    const current = grid[i][j];
+                    // 检查右侧
+                    if (j < 3 && current === grid[i][j + 1]) return;
+                    // 检查下侧
+                    if (i < 3 && current === grid[i + 1][j]) return;
+                }
+            }
+            // 游戏结束
+            alert(`游戏结束！最终得分：${score}`);
+        }
+
+        // 重新开始游戏
+        function restartGame() {
+            initGame();
+        }
+
+        // 监听方向键
+        document.addEventListener('keydown', (e) => {
+            switch (e.key) {
+                case 'ArrowLeft':
+                    moveLeft();
+                    break;
+                case 'ArrowRight':
+                    moveRight();
+                    break;
+                case 'ArrowUp':
+                    moveUp();
+                    break;
+                case 'ArrowDown':
+                    moveDown();
+                    break;
+                default:
+                    return;
+            }
+            renderGrid();
+            e.preventDefault(); // 阻止页面滚动
+        });
+
+        // 初始化游戏
+        window.onload = initGame;
+    </script>
+</body>
+</html>
